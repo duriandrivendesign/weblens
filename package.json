@@ -1,0 +1,42 @@
+{
+  "name": "weblens",
+  "version": "0.1.0",
+  "description": "Let AI agents see inside any web page, on any device",
+  "type": "module",
+  "main": "dist/agent/client.js",
+  "types": "dist/agent/client.d.ts",
+  "bin": {
+    "weblens": "dist/server/cli.js"
+  },
+  "exports": {
+    ".": "./dist/agent/client.js",
+    "./agent": "./dist/agent/client.js",
+    "./server": "./dist/server/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx server/cli.ts",
+    "start": "node dist/server/cli.js"
+  },
+  "keywords": [
+    "ai-agent",
+    "debug",
+    "remote-debugging",
+    "websocket",
+    "browser",
+    "devtools",
+    "mobile",
+    "inspect"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
