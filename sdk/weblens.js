@@ -15,6 +15,7 @@
   var script = document.currentScript;
   var config = window.__WEBLENS__ || {};
   var room = config.room || (script && script.getAttribute("data-room")) || "default";
+  var token = config.token || (script && script.getAttribute("data-token")) || "";
 
   // Derive WebSocket URL from script src or explicit config
   var serverUrl = config.server;
@@ -50,6 +51,7 @@
         type: "register",
         role: "client",
         room: room,
+        token: token,
         meta: {
           ua: navigator.userAgent,
           url: location.href,

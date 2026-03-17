@@ -12,12 +12,14 @@
  * Environment:
  *   WEBLENS_URL    — WebSocket URL (default: ws://localhost:8081)
  *   WEBLENS_ROOM   — room name (default: holdspace-dev)
+ *   WEBLENS_TOKEN  — auth token (default: none)
  */
 
 import WebSocket from "ws";
 
 const SERVER = process.env.WEBLENS_URL ?? "ws://localhost:8081";
 const ROOM = process.env.WEBLENS_ROOM ?? "holdspace-dev";
+const TOKEN = process.env.WEBLENS_TOKEN ?? "";
 const TIMEOUT = 8000;
 
 // ── Helpers ──
@@ -38,11 +40,17 @@ function connect(): Promise<{ ws: WebSocket; clients: Client[] }> {
     });
 
     ws.on("open", () => {
-      ws.send(JSON.stringify({ type: "register", role: "agent", room: ROOM }));
+      ws.send(JSON.stringify({ type: "register", role: "agent", room: ROOM, token: TOKEN }));
     });
 
     ws.on("message", (raw) => {
       const msg = JSON.parse(raw.toString());
+      if (msg.type === "error") {
+        clearTimeout(timer);
+        ws.close();
+        reject(new Error(msg.message ?? "Unknown server error"));
+        return;
+      }
       if (msg.type === "clients") {
         clearTimeout(timer);
         resolve({ ws, clients: msg.list });
@@ -238,7 +246,8 @@ Commands:
 
 Environment:
   WEBLENS_URL    WebSocket URL (default: ws://localhost:8081)
-  WEBLENS_ROOM   Room name (default: holdspace-dev)`);
+  WEBLENS_ROOM   Room name (default: holdspace-dev)
+  WEBLENS_TOKEN  Auth token (default: none)`);
     return;
   }
 

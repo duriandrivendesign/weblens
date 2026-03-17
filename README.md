@@ -15,38 +15,35 @@ Just one `<script>` tag and a WebSocket connection.
 flowchart LR
     subgraph devices ["Any Browser, Any Device"]
         direction TB
-        iphone["iPhone\nSafari"]
-        laptop["Chrome\nDesktop"]
-        android["Android\nChrome"]
+        iphone["iPhone 15 Pro\nSafari 18"]
+        laptop["MacBook\nChrome 130"]
+        android["Pixel 8\nFirefox"]
     end
 
     subgraph bridge ["WebLens Server"]
         direction TB
-        relay["WebSocket\nRelay"]
-        room1(["room: myapp-dev"])
-        room2(["room: myapp-staging"])
+        relay["WebSocket Relay\n+ Token Auth"]
+        room1(["myapp-staging"])
+        room2(["myapp-dev"])
         relay --- room1
         relay --- room2
     end
 
     subgraph agents ["AI Agents"]
         direction TB
-        claude["Claude"]
-        gpt["GPT"]
-        custom["Custom\nAgent"]
+        claude["Claude\nCode"]
+        gpt["Custom\nAgent"]
     end
 
-    iphone -- "SDK · auto-connect" --> relay
-    laptop -- "SDK · auto-connect" --> relay
-    android -- "SDK · auto-connect" --> relay
+    iphone -- "SDK ~2KB\nauto-connect" --> relay
+    laptop -- "SDK ~2KB\nauto-connect" --> relay
+    android -- "SDK ~2KB\nauto-connect" --> relay
 
-    relay -- "results · console" --> claude
-    relay -- "results · console" --> gpt
-    relay -- "results · console" --> custom
+    claude -. "keyboard height?\nfind .editor rect\nget console errors" .-> relay
+    gpt -. "compare viewports\ncheck safe-area\nread CSS vars" .-> relay
 
-    claude -. "evaluate · click" .-> relay
-    gpt -. "evaluate · click" .-> relay
-    custom -. "evaluate · click" .-> relay
+    relay -- "375×812, offsetTop: 268\n{top: 64, width: 375}\n[TypeError: ...]" --> claude
+    relay -- "{iPhone: 375×812, Pixel: 412×915}\n24px\nlab(50% 32 38)" --> gpt
 
     style bridge fill:#1a1a2e,stroke:#e94560,color:#fff
     style devices fill:#0f3460,stroke:#16213e,color:#fff
@@ -74,6 +71,13 @@ docker run -p 8080:8080 ghcr.io/anthropics/weblens
 ```
 
 ### 2. Add SDK to your page
+
+```html
+<script src="https://lens.example.com/weblens.js"
+        data-room="myapp-staging" data-token="your-secret"></script>
+```
+
+For local development without auth:
 
 ```html
 <script src="http://localhost:8080/weblens.js" data-room="myapp-dev"></script>
@@ -114,6 +118,63 @@ lens.onConsole((clientId, level, args) => {
 });
 ```
 
+### CLI
+
+The `weblens` CLI is designed for AI agents to call from shell:
+
+```bash
+# List connected clients
+WEBLENS_TOKEN=your-secret weblens ls
+
+# Evaluate JS on a specific client
+WEBLENS_TOKEN=your-secret weblens eval c1 "document.title"
+
+# Evaluate on ALL clients (cross-device comparison)
+WEBLENS_TOKEN=your-secret weblens eval --all "window.innerWidth + '×' + window.innerHeight"
+
+# Quick device snapshot (viewport, platform, color scheme, keyboard state)
+WEBLENS_TOKEN=your-secret weblens snap c1
+
+# Stream console output from all devices (30s default)
+WEBLENS_TOKEN=your-secret weblens console --timeout 60
+```
+
+**Environment variables:**
+
+| Variable | Default | Description |
+|---|---|---|
+| `WEBLENS_URL` | `ws://localhost:8081` | WebSocket URL of the server |
+| `WEBLENS_ROOM` | `holdspace-dev` | Room name to join |
+| `WEBLENS_TOKEN` | *(none)* | Auth token for the room |
+
+## Security
+
+WebLens uses **room-based token authentication** to control access.
+
+### Token configuration
+
+Set the `WEBLENS_ROOMS` environment variable on the server:
+
+```bash
+WEBLENS_ROOMS=myapp-staging:s3cretToken1,myapp-dev:devToken2
+```
+
+Format: `room1:token1,room2:token2` — comma-separated pairs of `room_name:token`.
+
+### How tokens work
+
+- **SDK** (browser): pass the token via `data-token` attribute on the `<script>` tag, or set `window.__WEBLENS__ = { token: "..." }`.
+- **CLI** (agent): set `WEBLENS_TOKEN=...` environment variable. The CLI sends it in the WebSocket registration message.
+- **Agent client** (Node.js library): pass the token in the registration message `{ type: "register", role: "agent", room: "...", token: "..." }`.
+
+### Open access mode
+
+When `WEBLENS_ROOMS` is **not set**, all connections are allowed without any token. This is the default for local development — just `npx weblens` and go.
+
+### Recommendation
+
+Always use tokens on public/staging servers. Even though WebLens is a debug tool, an open relay allows anyone to execute arbitrary JavaScript on connected pages.
+
 ## Features
 
 | Feature | Description |
@@ -123,6 +184,7 @@ lens.onConsole((clientId, level, args) => {
 | **Console forwarding** | Receive `console.log/warn/error` from devices in real time |
 | **Device metadata** | User agent, viewport size, URL, connection time |
 | **Rooms** | Isolate sessions by project/environment |
+| **Token auth** | Per-room tokens via `WEBLENS_ROOMS` env var |
 | **Zero deps SDK** | ~2 KB vanilla JS, works in any browser with WebSocket |
 | **Auto-reconnect** | SDK reconnects on network interruptions |
 
@@ -134,10 +196,11 @@ lens.onConsole((clientId, level, args) => {
 │                                                  │
 │  HTTP  → serves /weblens.js (SDK)                │
 │  WS    → relay between clients ↔ agents          │
+│  Auth  → validates room:token from WEBLENS_ROOMS │
 │                                                  │
 │  Rooms:                                          │
-│   "myapp-dev"     → 2 clients, 1 agent           │
-│   "myapp-staging" → 3 clients, 0 agents          │
+│   "myapp-staging"  → 2 clients, 1 agent (token ✓)│
+│   "myapp-dev"      → 3 clients, 0 agents         │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -158,6 +221,7 @@ All messages are JSON over WebSocket.
   "type": "register",
   "role": "client",
   "room": "myapp-dev",
+  "token": "your-secret",
   "meta": {
     "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)...",
     "url": "https://myapp.com/dashboard",
@@ -199,6 +263,61 @@ All messages are JSON over WebSocket.
 }
 ```
 
+## Deployment
+
+### Standalone Docker container with Traefik
+
+Deploy WebLens as its own service behind Traefik with TLS:
+
+```yaml
+# compose.yml for standalone WebLens server
+services:
+  weblens:
+    build: .
+    environment:
+      - WEBLENS_ROOMS=myapp-staging:TOKEN1,myapp-dev:TOKEN2
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.weblens.rule=Host(`lens.example.com`)"
+      - "traefik.http.routers.weblens.tls.certresolver=letsencrypt"
+      - "traefik.http.services.weblens.loadbalancer.server.port=8080"
+    networks:
+      - web
+    restart: unless-stopped
+
+networks:
+  web:
+    external: true
+```
+
+Then point your SDK script tag to `https://lens.example.com/weblens.js` and agents connect to `wss://lens.example.com`.
+
+## Embedded Mode
+
+Instead of running WebLens as a separate container, you can embed the relay inside an existing Next.js app. This is useful for local development — same port, same container, no extra services.
+
+### instrumentation.ts approach
+
+Next.js calls `instrumentation.ts` once on server startup. Start the WebLens server there:
+
+```typescript
+// instrumentation.ts
+export async function onRequestError() {}
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { startServer } = await import("weblens/server");
+    const port = parseInt(process.env.WEBLENS_PORT ?? "8081", 10);
+    startServer(port);
+    console.log(`WebLens embedded on :${port}`);
+  }
+}
+```
+
+The WebLens relay runs on a separate port (e.g., 8081) inside the same Node.js process. Your app container exposes both ports — the main Next.js port and the WebLens port.
+
+This approach works well for development. For staging/production, a standalone container (see Deployment above) gives better isolation and independent scaling.
+
 ## Use Cases
 
 - **Mobile UI debugging** — Check `visualViewport`, keyboard behavior, safe areas on real iPhones/Androids
@@ -211,16 +330,9 @@ All messages are JSON over WebSocket.
 
 | Environment | Server | SDK |
 |---|---|---|
-| **Local dev** | `docker compose` / `npx weblens` | `localhost:8080/weblens.js` |
-| **Staging** | Same container in staging compose | `spy.staging.myapp.com/weblens.js` |
+| **Local dev** | `npx weblens` or embedded in Next.js | `localhost:8080/weblens.js` |
+| **Staging** | Standalone Docker container | `lens.staging.myapp.com/weblens.js` |
 | **CI/CD** | Sidecar container in test pipeline | Injected in test page |
-
-## Security
-
-- **Rooms are isolated** — agents only see clients in their room
-- **No data persistence** — relay only, nothing stored
-- **SDK injection is opt-in** — only pages with the `<script>` tag are connected
-- **Should NOT be used in production** — debug tool only
 
 ## License
 

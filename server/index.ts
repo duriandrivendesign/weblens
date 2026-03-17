@@ -7,6 +7,21 @@ import { getOrCreateRoom, cleanupRoom } from "./room.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// ── Room token authentication ──
+// Format: WEBLENS_ROOMS=room1:token1,room2:token2
+// If not set, all connections are allowed (backwards compatible for local dev)
+const roomTokens: Map<string, string> | null = (() => {
+  const raw = process.env.WEBLENS_ROOMS;
+  if (!raw) return null;
+  const map = new Map<string, string>();
+  for (const entry of raw.split(",")) {
+    const sep = entry.indexOf(":");
+    if (sep === -1) continue;
+    map.set(entry.slice(0, sep).trim(), entry.slice(sep + 1).trim());
+  }
+  return map;
+})();
+
 // Try to load SDK from multiple possible locations (dev vs built)
 function loadSDK(): string {
   const paths = [
@@ -67,6 +82,21 @@ export function startServer(port: number = 8080): void {
       if (msgType === "register") {
         const roomName = (msg.room as string) || "default";
         const role = msg.role as string;
+
+        // Token authentication (only when WEBLENS_ROOMS is configured)
+        if (roomTokens) {
+          const expectedToken = roomTokens.get(roomName);
+          if (!expectedToken || msg.token !== expectedToken) {
+            const reason = !expectedToken
+              ? `unknown room "${roomName}"`
+              : "invalid token";
+            console.warn(`[auth] Rejected ${role} for room "${roomName}": ${reason}`);
+            ws.send(JSON.stringify({ type: "error", message: "Invalid room token" }));
+            ws.close();
+            return;
+          }
+        }
+
         const room = getOrCreateRoom(roomName);
 
         let id: string;
@@ -116,5 +146,6 @@ export function startServer(port: number = 8080): void {
     console.log(`  SDK:       http://localhost:${port}/weblens.js`);
     console.log(`  WebSocket: ws://localhost:${port}`);
     console.log(`  Health:    http://localhost:${port}/health`);
+    console.log(`  Auth:      ${roomTokens ? `${roomTokens.size} room(s) configured` : "disabled (open access)"}`);
   });
 }
