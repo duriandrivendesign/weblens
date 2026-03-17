@@ -1,0 +1,18 @@
+services:
+  weblens:
+    build: .
+    environment:
+      - WEBLENS_ROOMS=${WEBLENS_ROOMS}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.weblens.rule=Host(`${WEBLENS_HOST:-lens.localhost}`)"
+      - "traefik.http.routers.weblens.tls.certresolver=letsencrypt"
+      - "traefik.http.services.weblens.loadbalancer.server.port=8080"
+    networks:
+      - web
+    restart: unless-stopped
+
+networks:
+  web:
+    external: true
