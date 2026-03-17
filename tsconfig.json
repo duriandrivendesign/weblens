@@ -11,6 +11,6 @@
     "declaration": true,
     "sourceMap": true
   },
-  "include": ["server/**/*.ts", "agent/**/*.ts", "shared/**/*.ts"],
+  "include": ["server/**/*.ts", "agent/**/*.ts", "shared/**/*.ts", "cli/**/*.ts"],
   "exclude": ["node_modules", "dist", "sdk"]
 }
