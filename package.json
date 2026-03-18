@@ -2,6 +2,12 @@
   "name": "weblens",
   "version": "0.1.1",
   "description": "Let AI agents see inside any web page, on any device",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/duriandrivendesign/weblens.git"
+  },
+  "homepage": "https://github.com/duriandrivendesign/weblens",
+  "bugs": "https://github.com/duriandrivendesign/weblens/issues",
   "type": "module",
   "main": "dist/agent/client.js",
   "types": "dist/agent/client.d.ts",

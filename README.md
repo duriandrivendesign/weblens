@@ -48,7 +48,7 @@ npx weblens
 Or clone and run locally:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/weblens.git
+git clone https://github.com/duriandrivendesign/weblens.git
 cd weblens
 npm install
 npm run dev
