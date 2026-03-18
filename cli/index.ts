@@ -10,15 +10,15 @@
  *   weblens console [--timeout <sec>]   — stream console.log from all clients
  *
  * Environment:
- *   WEBLENS_URL    — WebSocket URL (default: ws://localhost:8081)
- *   WEBLENS_ROOM   — room name (default: holdspace-dev)
+ *   WEBLENS_URL    — WebSocket URL (default: ws://localhost:8080)
+ *   WEBLENS_ROOM   — room name (default: default)
  *   WEBLENS_TOKEN  — auth token (default: none)
  */
 
 import WebSocket from "ws";
 
-const SERVER = process.env.WEBLENS_URL ?? "ws://localhost:8081";
-const ROOM = process.env.WEBLENS_ROOM ?? "holdspace-dev";
+const SERVER = process.env.WEBLENS_URL ?? "ws://localhost:8080";
+const ROOM = process.env.WEBLENS_ROOM ?? "default";
 const TOKEN = process.env.WEBLENS_TOKEN ?? "";
 const TIMEOUT = 8000;
 

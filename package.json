@@ -28,7 +28,13 @@
     "mobile",
     "inspect"
   ],
-  "author": "",
+  "author": "Alexander Belov",
+  "files": [
+    "dist/",
+    "sdk/",
+    "README.md",
+    "LICENSE"
+  ],
   "license": "MIT",
   "dependencies": {
     "ws": "^8.18.0"

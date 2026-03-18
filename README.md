@@ -1,5 +1,7 @@
 # WebLens
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Let AI agents see inside any web page, on any device.**
 
 WebLens is a lightweight debug bridge that connects AI agents to live web pages running on real devices. Inject a tiny SDK (`~2 KB`) into any page — agents connect via WebSocket and can inspect, evaluate JavaScript, and interact with the page remotely.
@@ -11,43 +13,18 @@ Just one `<script>` tag and a WebSocket connection.
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    subgraph devices ["Any Browser, Any Device"]
-        direction TB
-        iphone["iPhone 15 Pro\nSafari 18"]
-        laptop["MacBook\nChrome 130"]
-        android["Pixel 8\nFirefox"]
-    end
-
-    subgraph bridge ["WebLens Server"]
-        direction TB
-        relay["WebSocket Relay\n+ Token Auth"]
-        room1(["myapp-staging"])
-        room2(["myapp-dev"])
-        relay --- room1
-        relay --- room2
-    end
-
-    subgraph agents ["AI Agents"]
-        direction TB
-        claude["Claude\nCode"]
-        gpt["Custom\nAgent"]
-    end
-
-    iphone -- "SDK ~2KB\nauto-connect" --> relay
-    laptop -- "SDK ~2KB\nauto-connect" --> relay
-    android -- "SDK ~2KB\nauto-connect" --> relay
-
-    claude -. "keyboard height?\nfind .editor rect\nget console errors" .-> relay
-    gpt -. "compare viewports\ncheck safe-area\nread CSS vars" .-> relay
-
-    relay -- "375×812, offsetTop: 268\n{top: 64, width: 375}\n[TypeError: ...]" --> claude
-    relay -- "{iPhone: 375×812, Pixel: 412×915}\n24px\nlab(50% 32 38)" --> gpt
-
-    style bridge fill:#1a1a2e,stroke:#e94560,color:#fff
-    style devices fill:#0f3460,stroke:#16213e,color:#fff
-    style agents fill:#533483,stroke:#2b2d42,color:#fff
+```
+ Devices                    WebLens Server                AI Agents
+┌──────────────────┐      ┌──────────────────┐       ┌──────────────────┐
+│                  │      │                  │       │                  │
+│  iPhone Safari   ├─SDK─►│   WebSocket      │◄─ws───┤  Claude Code     │
+│  Android Chrome  ├─SDK─►│   Relay          ├─data─►│  Custom Agent    │
+│  MacBook Firefox ├─SDK─►│   + Token Auth   │       │  CI/CD Bot       │
+│                  │      │                  │       │                  │
+└──────────────────┘      └──────────────────┘       └──────────────────┘
+     <script> tag            rooms: staging,             evaluate JS,
+     auto-connect              dev, prod                 read console,
+     ~2 KB                                              compare devices
 ```
 
 ## The Problem
@@ -66,8 +43,6 @@ These questions require a **real browser on a real device**. WebLens bridges tha
 
 ```bash
 npx weblens
-# or
-docker run -p 8080:8080 ghcr.io/anthropics/weblens
 ```
 
 ### 2. Add SDK to your page
@@ -143,8 +118,8 @@ WEBLENS_TOKEN=your-secret weblens console --timeout 60
 
 | Variable | Default | Description |
 |---|---|---|
-| `WEBLENS_URL` | `ws://localhost:8081` | WebSocket URL of the server |
-| `WEBLENS_ROOM` | `holdspace-dev` | Room name to join |
+| `WEBLENS_URL` | `ws://localhost:8080` | WebSocket URL of the server |
+| `WEBLENS_ROOM` | `default` | Room name to join |
 | `WEBLENS_TOKEN` | *(none)* | Auth token for the room |
 
 ## Security
@@ -320,11 +295,67 @@ This approach works well for development. For staging/production, a standalone c
 
 ## Use Cases
 
-- **Mobile UI debugging** — Check `visualViewport`, keyboard behavior, safe areas on real iPhones/Androids
-- **Cross-device testing** — Run the same JS on 5 devices, compare results
-- **AI-assisted development** — AI agent inspects live pages, suggests fixes based on real device data
-- **Remote QA** — Tester opens page on their phone, developer (or AI) inspects remotely
-- **Staging validation** — Agent verifies layout/behavior on staging before deploy
+### Mobile debugging without the voodoo
+
+Debugging on real phones is pain. No DevTools, no inspector, no console. You're stuck adding `alert()` calls and deploying over and over. Safari remote debugger requires a Mac, a cable, and the right moon phase. Android's `chrome://inspect` breaks half the time.
+
+With WebLens, you just add one `<script>` tag. Open the page on your phone. Then ask your AI agent:
+
+> "The modal is covered by the keyboard on iPhone. Figure out what's happening and fix it."
+
+The agent connects to your phone through WebLens and does what you'd do in DevTools — but remotely:
+
+```bash
+# Agent checks what's going on
+weblens snap c1
+# → viewport: 375×812, visualViewport: 375×340, keyboard: open
+
+weblens eval c1 "document.querySelector('.modal').getBoundingClientRect().bottom"
+# → 780 (below the 340px visible area — there's the bug)
+
+weblens eval c1 "getComputedStyle(document.querySelector('.modal')).position"
+# → "fixed" (positioned relative to viewport, not visual viewport)
+```
+
+The agent sees the real numbers from the real device, understands the problem, and writes a fix. No guessing, no "works on desktop".
+
+### Cross-device comparison
+
+Run the same check on every connected device at once:
+
+```bash
+weblens eval --all "JSON.stringify({
+  w: innerWidth,
+  h: visualViewport?.height,
+  dpr: devicePixelRatio,
+  safe: getComputedStyle(document.documentElement).getPropertyValue('--safe-area-bottom')
+})"
+# c1 (iPhone 15 Pro): {"w":393,"h":659,"dpr":3,"safe":"34px"}
+# c2 (Pixel 8):       {"w":412,"h":774,"dpr":2.625,"safe":"0px"}
+# c3 (iPad Air):      {"w":820,"h":1080,"dpr":2,"safe":"20px"}
+```
+
+One command, real data from real devices. No emulators, no "device mode".
+
+### AI-assisted development
+
+Your AI coding agent can use WebLens as its eyes into real browsers. Instead of guessing what a layout looks like on mobile, it can measure, inspect, and verify — just like a developer with DevTools open.
+
+The typical workflow:
+
+1. You notice a bug on your phone
+2. You tell the agent: "the header overlaps the content on my phone"
+3. The agent connects via WebLens, reads the actual DOM measurements
+4. It writes a fix and asks you to refresh
+5. It verifies the fix through WebLens — no manual confirmation needed
+
+### Remote QA
+
+A tester in another city opens the page on their phone. You (or your AI agent) inspect it remotely through WebLens — read DOM state, check console errors, measure elements. No screen sharing, no "can you scroll down and take a screenshot".
+
+### Staging validation
+
+Before deploying, an agent connects to your staging environment through WebLens and runs a suite of checks across real devices: viewport sizes, safe areas, touch targets, font rendering, CSS variable values. Real data, not "Lighthouse says it's fine".
 
 ## Environments
 
