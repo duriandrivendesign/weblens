@@ -14,17 +14,17 @@ Just one `<script>` tag and a WebSocket connection.
 ## How It Works
 
 ```
- Devices                    WebLens Server                AI Agents
+ Devices (SDK inside)       WebLens Server                AI Agents
 ┌──────────────────┐      ┌──────────────────┐       ┌──────────────────┐
 │                  │      │                  │       │                  │
-│  iPhone Safari   ├─SDK─►│   WebSocket      │◄─ws───┤  Claude Code     │
-│  Android Chrome  ├─SDK─►│   Relay          ├─data─►│  Custom Agent    │
-│  MacBook Firefox ├─SDK─►│   + Token Auth   │       │  CI/CD Bot       │
+│  iPhone Safari   ├──ws─►│   WebSocket      │◄─ws───┤  Claude Code     │
+│  Android Chrome  ├──ws─►│   Relay          ├─data─►│  Custom Agent    │
+│  MacBook Firefox ├──ws─►│   + Token Auth   │       │  CI/CD Bot       │
 │                  │      │                  │       │                  │
 └──────────────────┘      └──────────────────┘       └──────────────────┘
-     <script> tag            rooms: staging,             evaluate JS,
-     auto-connect              dev, prod                 read console,
-     ~2 KB                                              compare devices
+     SDK ~2 KB               rooms: staging,             evaluate JS,
+     <script> tag              dev, prod                 read console,
+     auto-connect                                        compare devices
 ```
 
 ## The Problem
