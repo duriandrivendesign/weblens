@@ -16,6 +16,9 @@
  */
 
 import WebSocket from "ws";
+import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
+import { resolve, dirname } from "path";
 
 const SERVER = process.env.WEBLENS_URL ?? "ws://localhost:8080";
 const ROOM = process.env.WEBLENS_ROOM ?? "default";
@@ -228,6 +231,30 @@ async function cmdConsole(timeoutSec: number) {
   }, timeoutSec * 1000);
 }
 
+const PROMPT_SHORT = `## WebLens — Real Device Debugging
+WebLens CLI lets AI agents inspect live web pages on real phones/tablets/desktops.
+Commands: \`weblens ls\`, \`eval <id> "<js>"\`, \`snap <id>\`, \`console\`, \`eval --all "<js>"\`
+Env: WEBLENS_URL (ws://localhost:8080), WEBLENS_ROOM (default), WEBLENS_TOKEN
+Before first use, run \`weblens prompt --full\` to read the complete reference.`;
+
+function cmdPrompt(full: boolean) {
+  if (!full) {
+    console.log(PROMPT_SHORT);
+    return;
+  }
+  // AGENT_PROMPT.md is the single source of truth — read it relative to this script
+  const thisFile = fileURLToPath(import.meta.url);
+  const root = resolve(dirname(thisFile), "..");
+  const promptPath = resolve(root, "AGENT_PROMPT.md");
+  try {
+    console.log(readFileSync(promptPath, "utf-8"));
+  } catch {
+    console.error(`Cannot read ${promptPath}`);
+    console.error("AGENT_PROMPT.md should be next to package.json in the weblens package.");
+    process.exit(1);
+  }
+}
+
 // ── Main ──
 
 async function main() {
@@ -243,10 +270,11 @@ Commands:
   eval --all <js>         Evaluate JS on all clients
   snap <id>               Quick device/page snapshot
   console [--timeout N]   Stream console output (default: 30s)
+  prompt                  Print a snippet for AI agent config (CLAUDE.md, etc.)
 
 Environment:
-  WEBLENS_URL    WebSocket URL (default: ws://localhost:8081)
-  WEBLENS_ROOM   Room name (default: holdspace-dev)
+  WEBLENS_URL    WebSocket URL (default: ws://localhost:8080)
+  WEBLENS_ROOM   Room name (default: default)
   WEBLENS_TOKEN  Auth token (default: none)`);
     return;
   }
@@ -269,6 +297,9 @@ Environment:
         await cmdSnap(target);
         break;
       }
+      case "prompt":
+        cmdPrompt(args.includes("--full"));
+        break;
       case "console": {
         const timeoutIdx = args.indexOf("--timeout");
         const timeout = timeoutIdx >= 0 ? parseInt(args[timeoutIdx + 1], 10) : 30;

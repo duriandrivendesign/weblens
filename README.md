@@ -45,6 +45,15 @@ These questions require a **real browser on a real device**. WebLens bridges tha
 npx weblens
 ```
 
+Or clone and run locally:
+
+```bash
+git clone https://github.com/YOUR_USERNAME/weblens.git
+cd weblens
+npm install
+npm run dev
+```
+
 ### 2. Add SDK to your page
 
 ```html
@@ -364,6 +373,10 @@ Before deploying, an agent connects to your staging environment through WebLens 
 | **Local dev** | `npx weblens` or embedded in Next.js | `localhost:8080/weblens.js` |
 | **Staging** | Standalone Docker container | `lens.staging.myapp.com/weblens.js` |
 | **CI/CD** | Sidecar container in test pipeline | Injected in test page |
+
+## AI Agent Integration
+
+Want your AI agent (Claude Code, Cursor, Windsurf, etc.) to know how to use WebLens? Copy the prompt from [`AGENT_PROMPT.md`](AGENT_PROMPT.md) into your agent's instructions.
 
 ## License
 
